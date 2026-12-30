@@ -1,0 +1,77 @@
+{
+  "manifest_version": 3,
+  "name": "Path of Trading",
+  "version": "1.0.0",
+  "minimum_chrome_version": "130",
+  "description": "Path of Trading filters, stat groups, listing styles, price estimates and merchant history for Path of Exile.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "action": {
+    "default_title": "Path of Trading \u2022 Open settings on the right of Trade"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; connect-src 'self' https://data.aurecueil.uk https://www.pathofexile.com; object-src 'none'"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade*",
+        "https://pathofexile.com/trade*",
+        "https://pathofexile2.com/trade*",
+        "https://www.pathofexile2.com/trade*"
+      ],
+      "include_globs": [
+        "https://*/trade",
+        "https://*/trade/*",
+        "https://*/trade2",
+        "https://*/trade2/*",
+        "https://*/trade?*",
+        "https://*/trade2?*"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "js": [
+        "catalog-page.js",
+        "render-data.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade*",
+        "https://pathofexile.com/trade*",
+        "https://pathofexile2.com/trade*",
+        "https://www.pathofexile2.com/trade*"
+      ],
+      "include_globs": [
+        "https://*/trade",
+        "https://*/trade/*",
+        "https://*/trade2",
+        "https://*/trade2/*",
+        "https://*/trade?*",
+        "https://*/trade2?*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "catalog.js",
+        "palette.js",
+        "common.js",
+        "editors.js",
+        "settings.js",
+        "history.js",
+        "trade.js"
+      ],
+      "css": [
+        "trade.css"
+      ]
+    }
+  ],
+  "host_permissions": [
+    "https://data.aurecueil.uk/*",
+    "https://www.pathofexile.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  }
+}
