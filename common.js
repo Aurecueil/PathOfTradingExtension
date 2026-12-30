@@ -55,7 +55,7 @@ Lens.settings = (s) => {
     out.convert = true;
     out.target2 = 'chaos';
   }
-  for (const key of ['trail', 'record', 'auto1', 'auto2', 'interval', 'compact', 'replaceSound', 'sound', 'gain']) delete out[key];
+  for (const key of ['dim', 'trail', 'record', 'auto1', 'auto2', 'interval', 'compact', 'replaceSound', 'sound', 'gain']) delete out[key];
   out.version = 4;
   delete out.rules;
   return out;

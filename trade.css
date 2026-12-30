@@ -296,22 +296,26 @@ html .resultset .row[data-tl-open] > :is(.left, .right, .middle) {
   pointer-events: none;
 }
 
-html[data-pot-dim]
-  .search-advanced-items
-  .filter:is(.disabled, :has(.toggle-btn.off))
-  > .filter-body
-  > .filter-title,
-html[data-pot-dim]
-  .search-advanced-items
-  .filter:not(:has(.modified, .toggle-btn:not(.off), .multiselect--active)):not(:focus-within)
-  > .filter-body
-  > .filter-title,
-html[data-pot-dim]
-  .search-advanced-items
-  .filter-group:has(.filter-group-header .toggle-btn.off)
-  > .filter-group-header
-  .filter-title {
-  filter: grayscale(0.22) brightness(0.93);
+/* The title can be a direct child or sit inside .filter-body.
+   Opening a picker without selecting a value does not activate a filter. */
+html body .search-advanced-items .filter {
+  &:is(.modified, :has(.modified, .toggle-btn:not(.off, :disabled), .filter-title .mutate-type)):not(
+    .disabled, [aria-disabled="true"], :has(.toggle-btn.off),
+    .filter-group:has(> .filter-group-header .toggle-btn.off) *
+  ) .filter-title {
+    border-left-color: #fff !important;
+  }
+
+  &:is(
+    :not(.modified):not(:has(.modified, .toggle-btn:not(.off, :disabled), .filter-title .mutate-type)),
+    .disabled, [aria-disabled="true"], :has(.toggle-btn.off),
+    .filter-group:has(> .filter-group-header .toggle-btn.off) *
+  ) .filter-title:not(
+    [data-tl-filter], [style*="color:" i],
+    :has([data-tl-filter], [data-pot-stat-word], [style*="color:" i], font[color])
+  ) {
+    color: #aaa !important;
+  }
 }
 html body [data-pot-icon] {
   position: relative;
@@ -573,4 +577,56 @@ html body .controls-center > a[data-pot-local="open-app"]{
 }
 html body .controls-center > a[data-pot-local="open-app"]:is(:hover,:focus-visible){
  background-color:#30291d;border-color:#edcf8e;outline:1px solid #dfbf83;outline-offset:-2px
+}
+
+::highlight(pot-bonded-prefix) {color:#7f7f7f}
+html body .resultset .middle [data-pot-rune-hidden] {display:none !important}
+html body .resultset .middle [data-pot-bonded],
+html body .resultset .middle [data-pot-bonded] :not([data-tl-ui]) {color:#7f7f7f !important}
+html body .resultset .middle button[data-tl-ui="bonded"] {
+  display:block; background:none; border:0; margin:0 auto; padding:0 4px;
+  color:#7f7f7f; font:inherit; line-height:inherit; cursor:pointer;
+}
+html body .resultset .middle button[data-tl-ui="bonded"]:is(:hover,:focus-visible) {color:#c8c8c8}
+
+/* Scope these overrides to Add Stat Group, including the first frame of v-show. */
+html body .filter-group-select,
+html body .filter-group-select .multiselect__content-wrapper,
+html body .multiselect__content-wrapper[data-pot-groups],
+html body [data-pot-grid] :is(ul, li, .multiselect__option) {
+  transition:none !important; animation:none !important;
+}
+html body .filter-group-select .multiselect__content-wrapper:not([data-pot-grid]),
+html body .multiselect__content-wrapper[data-pot-groups]:not([data-pot-grid]) {
+  visibility:hidden !important;
+}
+html body .multiselect__content-wrapper[data-pot-grid] {
+  position:fixed !important; z-index:10020 !important;
+  inset:var(--pot-group-y) auto auto var(--pot-group-x) !important;
+  width:var(--pot-group-width) !important; min-width:0 !important; max-width:none !important;
+  box-sizing:border-box !important; max-height:none !important; height:auto !important;
+  overflow:visible !important; margin:0 !important; padding:1px 0 !important;
+  transform:none !important; opacity:1 !important; transition:none !important; animation:none !important;
+  background:#101010; border:1px solid #554b39; box-shadow:0 5px 15px #0009;
+}
+html body [data-pot-grid] > ul {
+  display:grid !important; grid-auto-flow:column;
+  grid-template-rows:repeat(var(--pot-group-rows),27px);
+  grid-template-columns:repeat(var(--pot-group-cols),minmax(0,1fr));
+  width:100% !important; min-width:0 !important; margin:0 !important; padding:0 !important;
+  max-height:none !important; overflow:visible !important;
+}
+html body [data-pot-grid] li.multiselect__element,
+html body [data-pot-grid] li.multiselect__element .multiselect__option {
+  display:flex !important; align-items:center !important; justify-content:flex-start !important;
+  box-sizing:border-box !important; width:100% !important; height:27px !important;
+  min-height:0 !important; line-height:17px !important; min-width:0; white-space:nowrap;
+  overflow:hidden; padding:0 !important; margin:0 !important; text-align:left !important;
+}
+html body [data-pot-grid] li.multiselect__element {border-inline-start:1px solid #37332d}
+html body [data-pot-grid] li.multiselect__element .multiselect__option {padding:0 10px !important}
+html body [data-pot-grid] .multiselect__option > :is(div,span,strong) {
+  display:block !important; min-width:0; height:auto !important; min-height:0 !important;
+  line-height:17px !important; margin:0 !important; padding:0 !important;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }

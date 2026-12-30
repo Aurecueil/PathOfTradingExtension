@@ -711,7 +711,7 @@ button.pb-chip:hover {
   flex-direction: column;
   gap: 3px;
   position: fixed;
-  top: 44%;
+  top: 96px;
   right: 0;
   z-index: 2147483640;
   padding: 7px 5px;
@@ -1048,11 +1048,11 @@ dialog.adjusting::backdrop {
        <div class="options">
         <label class="pb-check"><input type="checkbox" data-key="filters"><span class="pb-box"></span><span class="pb-check-text">Filter colors</span></label>
         <label class="pb-check"><input type="checkbox" data-key="filterIcons"><span class="pb-box"></span><span class="pb-check-text">Filter icons</span></label>
-        <label class="pb-check"><input type="checkbox" data-key="dim"><span class="pb-box"></span><span class="pb-check-text">Dim unused filters</span></label>
         <label class="pb-check"><input type="checkbox" data-key="sources"><span class="pb-box"></span><span class="pb-check-text">Modifier source icons</span></label>
+        <label class="pb-check"><input type="checkbox" data-key="collapseBonded"><span class="pb-box"></span><span class="pb-check-text">Collapse inactive Bonded rune mods</span></label>
+        <label class="pb-check"><input type="checkbox" data-key="hideRunes"><span class="pb-box"></span><span class="pb-check-text">Hide all rune mods</span></label>
         <label class="pb-check"><input type="checkbox" data-key="oneLine"><span class="pb-box"></span><span class="pb-check-text">One-line item names</span></label>
        </div>
-       <small>Use Compact next to Clear on the trade page to collapse listings in that tab.</small>
       </div>
      </div>
      <div class="st-section"><div class="st-section-title">Background</div>
@@ -1095,6 +1095,40 @@ dialog.adjusting::backdrop {
 `;
   root.append(template.content);
   document.body.append(host);
+  const launcher = root.getElementById('launcher');
+  let anchor, panel;
+  function placeLauncher() {
+    const rect = anchor?.getBoundingClientRect();
+    const box = panel?.getBoundingClientRect();
+    const inset = box && box.left > 0 ? Math.max(0, innerWidth - box.left) : 0;
+    launcher.style.top = (rect?.height ? Math.round(rect.bottom) + 4 : 96) + 'px';
+    launcher.style.right = (innerWidth - inset > 60 ? inset : 0) + 'px';
+  }
+  const sizes = new ResizeObserver(placeLauncher);
+  function findAnchor() {
+    const button = panel?.querySelector('button[class*="expand-button"],button:has(img[src*="logo"]):has(svg)');
+    if (anchor !== button) {
+      sizes.disconnect();
+      anchor = button;
+      if (anchor) sizes.observe(anchor);
+      if (panel) sizes.observe(panel);
+    }
+    placeLauncher();
+  }
+  const sidebarChanges = new MutationObserver(findAnchor);
+  function observeSidebar() {
+    const next = document.getElementById('better-trading-container');
+    if (panel === next) return;
+    panel = next;
+    sidebarChanges.disconnect();
+    if (panel) sidebarChanges.observe(panel, {childList:true, subtree:true});
+    findAnchor();
+  }
+  new MutationObserver(observeSidebar).observe(document.body,{childList:true});
+  observeSidebar();
+  window.addEventListener('resize',placeLauncher);
+  document.addEventListener('transitionend',e=>{ if (e.target===panel) placeLauncher(); });
+
   const $ = (id) => root.getElementById(id);
   const el = (tag, txt = '') => {
     const n = document.createElement(tag);

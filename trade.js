@@ -138,7 +138,6 @@
     const root = document.documentElement;
     root.toggleAttribute('data-tl-filters', cfg.filters);
     root.toggleAttribute('data-tl-crafted', true);
-    root.toggleAttribute('data-pot-dim', cfg.dim);
     root.toggleAttribute('data-tl-line', cfg.oneLine);
     root.toggleAttribute('data-tl-compact', compactEnabled);
   }
@@ -612,6 +611,161 @@
     });
     row.append(toggle);
   }
+  const runeSelector = '.runeMod,.item-mod--rune,.item-mod--runeMod,[data-field^="rune."]';
+  const runeKey = s => norm(s).replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g,(_,k,v)=>v||k)
+    .replace(/\s+/g,'').replace(/−/g,'-');
+  const bondedPrefixes = new Highlight();
+  CSS.highlights.set('pot-bonded-prefix', bondedPrefixes);
+  function grayPrefix(body, label) {
+    const it = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    let joined = '', t;
+    const runs = [];
+    while ((t = it.nextNode())) {
+      if (t.parentElement.closest('.lc.r,.lc.l,[data-tl-ui]')) continue;
+      runs.push([t, joined.length]);
+      joined += t.data;
+    }
+    const start = joined.search(/\S/);
+    if (start < 0 || !norm(joined.slice(start)).startsWith(norm(label))) return;
+    let end = start + label.length;
+    end += joined.slice(end).match(/^\s*:?/)[0].length;
+    for (const [node, pos] of runs) {
+      if (pos >= end || pos + node.length <= start) continue;
+      const range = new Range();
+      range.setStart(node, Math.max(0, start - pos));
+      range.setEnd(node, Math.min(end - pos, node.length));
+      bondedPrefixes.add(range);
+    }
+  }
+  function runeDisplay(row, middle) {
+    for (const n of all(middle, '[data-pot-rune],[data-pot-bonded],[data-pot-rune-hidden]')) {
+      delete n.dataset.potRune;
+      delete n.dataset.potBonded;
+      delete n.dataset.potRuneHidden;
+    }
+    let entries;
+    try { entries = JSON.parse(row.dataset.potRunes || '[]'); } catch { entries = []; }
+    const byText = new Map(entries.map(([name,label,active]) => [runeKey(name), {label,active}]));
+    const regular = [], active = [], inactive = [], slots = [];
+    let label = 'Bonded';
+    const lines = new Set(all(middle, modSel + ',' + runeSelector + ',.bondedMod,.item-mod--bonded')
+      .map(n=>n.closest(modSel) || n));
+    for (const line of lines) {
+      if (line.matches('.bondedMod,.item-mod--bonded')) {
+        line.dataset.potBonded = '';
+        continue;
+      }
+      if (/(?:explicit|implicit|crafted|fractured|enchant|desecrated|veiled|scourge|utility|mutated)(?:Mod|\b)/i.test(line.className)) continue;
+      const body = $(line, ':scope > .lc.s,:scope > .lc:not(.r,.l)') || line;
+      const name = text(body);
+      const info = byText.get(runeKey(name));
+      if (!info && !line.matches(runeSelector) && !body.matches(runeSelector) &&
+          !line.closest('.runeMods,.item-popup__runes,[data-field="runeMods"]')) continue;
+      line.dataset.potRune = '';
+      if (cfg.hideRunes) {
+        line.dataset.potRuneHidden = '';
+        continue;
+      }
+      slots.push(line);
+      const prefix = info?.label || (/^Bonded\s*:/i.test(name) ? 'Bonded' : '');
+      if (!prefix) { regular.push(line); continue; }
+      label = prefix;
+      (info?.active ? active : inactive).push(line);
+      if (info?.active || !cfg.collapseBonded) grayPrefix(body, prefix);
+      else line.dataset.potBonded = '';
+    }
+    // Sort only rune slots, without cloning native elements or their handlers.
+    const ordered = [...regular, ...active, ...inactive];
+    if (ordered.some((line,i)=>line!==slots[i])) {
+      const holes = slots.map(line=>{
+        const hole = document.createComment('rune');
+        line.replaceWith(hole);
+        return hole;
+      });
+      holes.forEach((hole,i)=>hole.replaceWith(ordered[i]));
+    }
+    if (!inactive.length || !cfg.collapseBonded) return;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.dataset.tlUi = 'bonded';
+    function update() {
+      const expanded = row.hasAttribute('data-pot-bonded-open');
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.textContent = expanded ? '▾ - ' + label : '▸ +' + inactive.length + ' ' + label;
+      for (const n of inactive) n.toggleAttribute('data-pot-rune-hidden', !expanded);
+    }
+    toggle.onclick = e => {
+      e.stopPropagation();
+      row.toggleAttribute('data-pot-bonded-open');
+      update();
+    };
+    update();
+    inactive[0].before(toggle);
+  }
+  // Size the actual Vue list before paint. Search, focus, selection and keyboard
+  // navigation stay with the native multiselect.
+  const groupSelector = '.filter-group-select .multiselect__content-wrapper,[data-pot-groups]';
+  function groupLayout() {
+    for (const list of all(document, groupSelector)) {
+      const root = list.closest('.filter-group-select') ||
+        document.querySelector('.filter-group-select.multiselect--active');
+      if (!root || !list.getClientRects().length) {
+        list.removeAttribute('data-pot-grid');
+        continue;
+      }
+      const box = root.getBoundingClientRect();
+      const items = all(list,'li.multiselect__element').filter(li=>li.getClientRects().length);
+      const above = box.top - 10, below = innerHeight - box.bottom - 10;
+      const count = Math.max(1,items.length);
+      const step = 27;
+      const up = below < count * step + 6 && above > below;
+      const room = Math.max(1,Math.floor(((up ? above : below) - 6) / step));
+      const maxWidth = Math.max(1,document.documentElement.clientWidth - 20);
+      const cols = Math.ceil(count/room);
+      let rows = Math.ceil(count/cols);
+      const group = items.findIndex(li=>text(li)==='Custom stat groups');
+      if (group >= 0 && (group+1)%rows === 0 && rows < room) rows++;
+      const width = Math.min(maxWidth, Math.max(Math.round(box.width), 290, cols * 224));
+      const x = Math.round(Math.max(10, Math.min(box.left, maxWidth + 10 - width)));
+      const y = Math.round(up ? box.top - rows * step - 5 : box.bottom + 1);
+      const values = {rows,cols,x:x+'px',y:Math.max(4,y)+'px',width:width+'px'};
+      for (const [k,v] of Object.entries(values)) {
+        const key = '--pot-group-'+k;
+        if (list.style.getPropertyValue(key)!==String(v)) list.style.setProperty(key,v);
+      }
+      if (!list.hasAttribute('data-pot-grid')) list.dataset.potGrid = '';
+      for (const li of items) {
+        const option = $(li,'.multiselect__option');
+        if (option && (!option.title || option.dataset.potCaption)) {
+          const caption = text(option);
+          if (option.title !== caption) option.title = caption;
+          option.dataset.potCaption = '1';
+        }
+      }
+    }
+  }
+  // The trade renderer is batched. The group menu must not wait for that timer.
+  const groupWatch = new MutationObserver(records=>{
+    for (const record of records) {
+      const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      if (target?.closest('.filter-group-select,[data-pot-groups]') ||
+          [...record.addedNodes].some(n=>n.nodeType===1 &&
+            (n.matches('.filter-group-select,[data-pot-groups]') || n.querySelector('.filter-group-select')))) {
+        groupLayout();
+        break;
+      }
+    }
+  });
+  groupWatch.observe(document.body,{subtree:true,childList:true,characterData:true,
+    attributes:true,attributeFilter:['class','style','data-pot-groups']});
+  groupLayout();
+  let groupFrame;
+  function moveGroups() {
+    if (groupFrame || !document.querySelector('[data-pot-grid]')) return;
+    groupFrame = requestAnimationFrame(()=>{groupFrame=0; groupLayout();});
+  }
+  window.addEventListener('resize',moveGroups);
+  window.addEventListener('scroll',moveGroups,true);
   function decorate(row) {
     for (const n of all(row, '[data-tl-ui]')) n.remove();
     for (const n of all(row, '[data-tl-part],[data-tl-hidden]')) {
@@ -649,6 +803,7 @@
         /crafted/i.test(m.className + ' ' + text($(m, '.lc.r')) + ' ' + (line.dataset.field || ''))
       );
     }
+    runeDisplay(row, middle);
     price(row, box);
     compact(row, header, box);
   }
@@ -673,6 +828,8 @@
       if (row) {
         if (r.attributeName === 'data-id') {
           row.removeAttribute('data-tl-flags');
+          delete row.dataset.potRunes;
+          delete row.dataset.potBondedOpen;
           row.removeAttribute('data-tl-open');
         }
         if (
@@ -725,6 +882,11 @@
         for (const n of all(document, filterSel)) filter(n);
         appButtons();
         compactButton();
+      }
+      for (const range of bondedPrefixes) {
+        const node = range.startContainer;
+        if (range.collapsed || !node.isConnected || rows.has(node.parentElement?.closest(rowSel)))
+          bondedPrefixes.delete(range);
       }
       for (const row of rows) if (row.isConnected) decorate(row);
       if (full || changed || dirtyHistory) Lens.history(cfg, full);

@@ -14,11 +14,43 @@
     patched = new WeakSet(),
     extended = new WeakSet();
   let form = null;
+  // Match ItemStats.svelte using only data already in the rendered item.
+  function runeData(item) {
+    const mods = item.runeMods || [];
+    if (!mods.length) return '';
+    const raw = m => typeof m === 'string' ? m : m?.description || m?.text || '';
+    const plain = s => s.replace(/\[([^\]|]+)(?:\|([^\]]+))?\]/g, (_,k,label)=>label || k);
+    const prefix = /^\s*\[ShamanOnlyMods\|([^\]]*)\]\s*:?\s*/i;
+    const effect = m => plain(raw(m).replace(prefix, '')).replace(/^\s*Bonded\s*:/i,'')
+      .replace(/\s+/g,' ').trim().toLowerCase();
+    const sockets = item.socketedItems || [];
+    const fox = s => /\/AzmeriSocketableFox\.png(?:$|\?)/i.test(s.icon || '') ||
+      /^Fox Idol$/i.test(s.baseType || s.typeLine || '');
+    const foxHash = h => String(h || '').endsWith('rune.stat_726496846');
+    const active = mods.some(m=>foxHash(m?.hash)) ||
+      (item.extended?.hashes?.rune || []).some(h=>foxHash(h?.[0])) || sockets.some(fox);
+    const benefits = new Set();
+    if (active) for (const socket of sockets) {
+      if (fox(socket) || !socket.properties?.some(p=>
+        /^\[?idol(?:\|[^\]]*)?\]?$/i.test(p.name?.trim()) || /^idol$/i.test(plain(p.name || '').trim()))) continue;
+      for (const mod of socket.bondedMods || []) {
+        const name = effect(mod);
+        if (!name) continue;
+        benefits.add(name);
+        if (name.includes(':')) benefits.add(name.slice(name.indexOf(':')+1).trim());
+      }
+    }
+    return JSON.stringify(mods.map(m=>{
+      const label = raw(m).match(prefix)?.[1] || (/^\s*Bonded\s*:/i.test(raw(m)) ? 'Bonded' : '');
+      return [plain(raw(m)), label, !!label && benefits.has(effect(m))];
+    }));
+  }
   function attach(row, item, listing) {
     if (!item || !row?.matches?.('.resultset:not(.exchange) > .row')) return;
     mark(row, 'tlFlags', flags.filter((k) => item[k] || item.influences?.[k]).join(' ') || '-');
     mark(row, 'potCurrency', listing?.price?.currency);
     mark(row, 'potLeague', item.league);
+    mark(row, 'potRunes', runeData(item));
     mark(row, 'potAmount', listing?.price?.amount);
     mark(
       row,
@@ -352,6 +384,7 @@
     const list = vm.$refs?.list || get(root, '.multiselect__content-wrapper');
     if (!list) return;
     const options = vm.filteredOptions || [];
+    mark(list, 'potGroups', root.matches('.filter-group-select') ? '1' : '');
     mark(list, 'potStat', isStat ? '1' : '');
     mark(list, 'potField', id);
     mark(list, 'potPrice', isPrice ? '1' : '');
