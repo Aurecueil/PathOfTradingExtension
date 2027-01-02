@@ -1,0 +1,117 @@
+{
+  "manifest_version": 3,
+  "name": "Path of Trading",
+  "version": "1.0.2",
+  "description": "Path of Trading filters, stat groups, listing styles, price estimates and merchant history for Path of Exile.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "action": {
+    "default_title": "Path of Trading • Open settings on the right of Trade",
+    "default_icon": "static/favicon.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; connect-src 'self' https://data.aurecueil.uk https://www.pathofexile.com; object-src 'none'"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade*",
+        "https://pathofexile.com/trade*",
+        "https://pathofexile2.com/trade*",
+        "https://www.pathofexile2.com/trade*"
+      ],
+      "include_globs": [
+        "https://*/trade",
+        "https://*/trade/*",
+        "https://*/trade2",
+        "https://*/trade2/*",
+        "https://*/trade?*",
+        "https://*/trade2?*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": [
+        "history-receive.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade*",
+        "https://pathofexile.com/trade*",
+        "https://pathofexile2.com/trade*",
+        "https://www.pathofexile2.com/trade*"
+      ],
+      "include_globs": [
+        "https://*/trade",
+        "https://*/trade/*",
+        "https://*/trade2",
+        "https://*/trade2/*",
+        "https://*/trade?*",
+        "https://*/trade2?*"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "js": [
+        "catalog-page.js",
+        "render-data.js",
+        "history-view.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade*",
+        "https://pathofexile.com/trade*",
+        "https://pathofexile2.com/trade*",
+        "https://www.pathofexile2.com/trade*"
+      ],
+      "include_globs": [
+        "https://*/trade",
+        "https://*/trade/*",
+        "https://*/trade2",
+        "https://*/trade2/*",
+        "https://*/trade?*",
+        "https://*/trade2?*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "catalog.js",
+        "palette.js",
+        "common.js",
+        "editors.js",
+        "settings.js",
+        "history.js",
+        "trade.js"
+      ],
+      "css": [
+        "trade.css"
+      ]
+    }
+  ],
+  "host_permissions": [
+    "https://data.aurecueil.uk/*",
+    "https://www.pathofexile.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "symbol-files.js",
+      "worker.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pathoftrading@aurecueil.uk",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "icons": {
+    "48": "static/favicon.png",
+    "96": "static/favicon.png"
+  }
+}
